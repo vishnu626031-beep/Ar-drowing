@@ -18,6 +18,14 @@ android {
     }
 }
 
+configurations.all {
+    // Some CameraX dependencies pull in the old split kotlin-stdlib-jdk7/jdk8
+    // artifacts, whose classes are now bundled inside kotlin-stdlib itself.
+    // That causes a "Duplicate class" build failure, so drop the old ones.
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+}
+
 dependencies {
     implementation 'androidx.activity:activity:1.9.0'
     implementation 'androidx.core:core:1.13.1'
