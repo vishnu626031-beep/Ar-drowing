@@ -1,211 +1,87 @@
 package com.example.ardrawing;
 
-import android.Manifest;
-import android.content.ContentValues;
-import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
+import android.content.Intent;
+import android.graphics.Typeface;
 import android.os.Bundle;
-import android.provider.MediaStore;
-import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.Toast;
+import android.widget.TextView;
 
 import androidx.activity.ComponentActivity;
-import androidx.camera.core.CameraSelector;
-import androidx.camera.core.Preview;
-import androidx.camera.lifecycle.ProcessCameraProvider;
-import androidx.camera.view.PreviewView;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 
-import com.google.common.util.concurrent.ListenableFuture;
+import com.example.ardrawing.ar.ArActivity;
+import com.example.ardrawing.trace.TraceActivity;
 
-import java.io.OutputStream;
-
-// Minimalist AR-style drawing: an optional live camera feed behind a
-// transparent canvas, so the user can trace over the real world or just
-// draw freehand with the camera off.
+// The app's entry screen: a plain, uncluttered choice between the two
+// drawing modes. Nothing here draws anything itself.
 public class MainActivity extends ComponentActivity {
-    private static final int REQ_CAMERA = 11;
-    private static final int[] PALETTE = {
-            0xFF1A1A1A, 0xFFFFFFFF, 0xFFFF3B30, 0xFFFF9500,
-            0xFFFFD60A, 0xFF34C759, 0xFF0A84FF, 0xFFBF5AF2
-    };
-    private static final float[] SIZES = {8f, 16f, 28f};
-
-    private FrameLayout root;
-    private PreviewView previewView;
-    private DrawView drawView;
-    private ProcessCameraProvider cameraProvider;
-    private boolean cameraOn = false;
-    private int sizeIndex = 1;
-
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        root = new FrameLayout(this);
-        root.setBackgroundColor(0xFF121212);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Palette.BG);
+        root.setPadding(dp(24), dp(64), dp(24), dp(24));
 
-        previewView = new PreviewView(this);
-        previewView.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
-        previewView.setVisibility(View.INVISIBLE);
-        root.addView(previewView, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        TextView title = new TextView(this);
+        title.setText("AR Canvas");
+        title.setTextColor(Palette.TEXT_PRIMARY);
+        title.setTextSize(28);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        root.addView(title);
 
-        drawView = new DrawView(this);
-        drawView.setColor(PALETTE[2]);
-        drawView.setWidth(SIZES[sizeIndex]);
-        root.addView(drawView, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Choose how you want to draw");
+        subtitle.setTextColor(Palette.TEXT_SECONDARY);
+        subtitle.setTextSize(14);
+        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        subLp.topMargin = dp(6);
+        subLp.bottomMargin = dp(32);
+        root.addView(subtitle, subLp);
 
-        root.addView(buildTopBar());
-        root.addView(buildBottomBar());
+        root.addView(card("Trace Draw", "Draw over your camera feed in 2D",
+                () -> startActivity(new Intent(this, TraceActivity.class))));
+        root.addView(spacer(dp(16)));
+        root.addView(card("AR Draw", "Anchor strokes in real 3D space (needs ARCore)",
+                () -> startActivity(new Intent(this, ArActivity.class))));
 
         setContentView(root);
     }
 
-    private LinearLayout pill() {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xCC1C1C1E);
-        bg.setCornerRadius(dp(28));
-        row.setBackground(bg);
-        row.setPadding(dp(10), dp(8), dp(10), dp(8));
-        return row;
+    private View spacer(int h) {
+        View v = new View(this);
+        v.setLayoutParams(new LinearLayout.LayoutParams(0, h));
+        return v;
     }
 
-    private View buildTopBar() {
-        LinearLayout row = pill();
-        for (int c : PALETTE) row.addView(swatch(c));
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        lp.topMargin = dp(36);
-        row.setLayoutParams(lp);
-        return row;
-    }
+    private View card(String name, String desc, Runnable onClick) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ripple.flat(Palette.SURFACE, dp(18)));
+        card.setPadding(dp(20), dp(20), dp(20), dp(20));
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setOnClickListener(v -> onClick.run());
 
-    private View swatch(int color) {
-        View dot = new View(this);
-        GradientDrawable d = new GradientDrawable();
-        d.setShape(GradientDrawable.OVAL);
-        d.setColor(color);
-        d.setStroke(dp(1), 0x55FFFFFF);
-        dot.setBackground(d);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(30), dp(30));
-        lp.setMargins(dp(5), 0, dp(5), 0);
-        dot.setLayoutParams(lp);
-        dot.setOnClickListener(v -> drawView.setColor(color));
-        return dot;
-    }
+        TextView t = new TextView(this);
+        t.setText(name);
+        t.setTextColor(Palette.TEXT_PRIMARY);
+        t.setTextSize(18);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        card.addView(t);
 
-    private View buildBottomBar() {
-        LinearLayout row = pill();
-        row.addView(icon("Undo", v -> { if (!drawView.undo()) toast("Nothing to undo"); }));
-        row.addView(icon("Redo", v -> { if (!drawView.redo()) toast("Nothing to redo"); }));
-        row.addView(icon("Size", v -> cycleSize()));
-        row.addView(icon("Eraser", v -> { drawView.setEraser(true); toast("Eraser on"); }));
-        row.addView(icon("Clear", v -> drawView.clear()));
-        row.addView(icon("Cam", v -> toggleCamera()));
-        row.addView(icon("Save", v -> saveImage()));
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        lp.bottomMargin = dp(28);
-        row.setLayoutParams(lp);
-        return row;
-    }
+        TextView d = new TextView(this);
+        d.setText(desc);
+        d.setTextColor(Palette.TEXT_SECONDARY);
+        d.setTextSize(13);
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        dLp.topMargin = dp(6);
+        card.addView(d, dLp);
 
-    private Button icon(String label, View.OnClickListener action) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setTextSize(12);
-        b.setTextColor(Color.WHITE);
-        b.setBackgroundColor(Color.TRANSPARENT);
-        b.setStateListAnimator(null);
-        b.setPadding(dp(10), dp(6), dp(10), dp(6));
-        b.setOnClickListener(action);
-        return b;
+        return card;
     }
-
-    private void cycleSize() {
-        sizeIndex = (sizeIndex + 1) % SIZES.length;
-        drawView.setWidth(SIZES[sizeIndex]);
-        drawView.setEraser(false);
-        toast("Brush: " + (sizeIndex == 0 ? "Small" : sizeIndex == 1 ? "Medium" : "Large"));
-    }
-
-    private void toggleCamera() {
-        if (!cameraOn) {
-            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
-                    != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
-                return;
-            }
-            startCamera();
-        } else {
-            if (cameraProvider != null) cameraProvider.unbindAll();
-            previewView.setVisibility(View.INVISIBLE);
-            cameraOn = false;
-        }
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
-        super.onRequestPermissionsResult(code, perms, results);
-        if (code == REQ_CAMERA && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
-            startCamera();
-        } else if (code == REQ_CAMERA) {
-            toast("Camera permission denied");
-        }
-    }
-
-    private void startCamera() {
-        ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
-        future.addListener(() -> {
-            try {
-                cameraProvider = future.get();
-                Preview preview = new Preview.Builder().build();
-                preview.setSurfaceProvider(previewView.getSurfaceProvider());
-                cameraProvider.unbindAll();
-                cameraProvider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview);
-                previewView.setVisibility(View.VISIBLE);
-                cameraOn = true;
-            } catch (Exception e) {
-                toast("Camera unavailable");
-            }
-        }, ContextCompat.getMainExecutor(this));
-    }
-
-    private void saveImage() {
-        Bitmap bmp = Bitmap.createBitmap(root.getWidth(), root.getHeight(), Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bmp);
-        root.draw(canvas);
-        ContentValues values = new ContentValues();
-        values.put(MediaStore.Images.Media.DISPLAY_NAME, "ar_drawing_" + System.currentTimeMillis() + ".png");
-        values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
-        values.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ARDrawing");
-        Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
-        if (uri == null) { toast("Save failed"); return; }
-        try (OutputStream out = getContentResolver().openOutputStream(uri)) {
-            bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
-            toast("Saved to gallery");
-        } catch (Exception e) {
-            toast("Save failed");
-        }
-    }
-
-    private void toast(String msg) { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show(); }
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
 }
