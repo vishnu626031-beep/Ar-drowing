@@ -2,15 +2,27 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
 
     <application
-        android:label="AR Drawing"
+        android:label="AR Canvas"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+
+        <meta-data android:name="com.google.ar.core" android:value="optional" />
+
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity android:name=".trace.TraceActivity" android:exported="false" />
+
+        <activity
+            android:name=".ar.ArActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize" />
     </application>
 </manifest>
