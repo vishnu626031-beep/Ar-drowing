@@ -10,6 +10,7 @@ import android.widget.TextView;
 import androidx.activity.ComponentActivity;
 
 import com.example.ardrawing.ar.ArActivity;
+import com.example.ardrawing.ar.SensorArActivity;
 import com.example.ardrawing.trace.TraceActivity;
 import com.google.ar.core.ArCoreApk;
 
@@ -45,17 +46,18 @@ public class MainActivity extends ComponentActivity {
                 () -> startActivity(new Intent(this, TraceActivity.class))));
         root.addView(spacer(dp(16)));
 
-        // ARCore availability is a per-device hardware/software check, not
-        // something that can be fixed by this app. If the device can never
-        // support it, the card is disabled so the user isn't sent to the
-        // Play Store for an install that will never succeed.
+        // ARCore needs specific hardware support that not every phone has.
+        // When it's missing, fall back to a sensor-based mode (compass +
+        // gyroscope) that works everywhere, instead of sending the user to
+        // a Play Store install that can never succeed on this device.
         ArCoreApk.Availability arAvailability = ArCoreApk.getInstance().checkAvailability(this);
-        boolean arSupported = arAvailability.isSupported() || arAvailability.isTransient();
-        if (arSupported) {
+        boolean arCoreSupported = arAvailability.isSupported() || arAvailability.isTransient();
+        if (arCoreSupported) {
             root.addView(card("AR Draw", "Anchor strokes in real 3D space",
                     () -> startActivity(new Intent(this, ArActivity.class))));
         } else {
-            root.addView(disabledCard("AR Draw", "Not supported on this device"));
+            root.addView(card("AR Draw", "Lock strokes to a direction as you tilt and pan",
+                    () -> startActivity(new Intent(this, SensorArActivity.class))));
         }
 
         setContentView(root);
@@ -79,32 +81,6 @@ public class MainActivity extends ComponentActivity {
         TextView t = new TextView(this);
         t.setText(name);
         t.setTextColor(Palette.TEXT_PRIMARY);
-        t.setTextSize(18);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        card.addView(t);
-
-        TextView d = new TextView(this);
-        d.setText(desc);
-        d.setTextColor(Palette.TEXT_SECONDARY);
-        d.setTextSize(13);
-        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        dLp.topMargin = dp(6);
-        card.addView(d, dLp);
-
-        return card;
-    }
-
-    private View disabledCard(String name, String desc) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Palette.pill(0xFF141416, dp(18)));
-        card.setPadding(dp(20), dp(20), dp(20), dp(20));
-        card.setAlpha(0.55f);
-
-        TextView t = new TextView(this);
-        t.setText(name);
-        t.setTextColor(Palette.TEXT_SECONDARY);
         t.setTextSize(18);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         card.addView(t);
